@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_tokens.dart';
 import '../../core/controllers/deck_controller.dart';
@@ -10,6 +10,11 @@ import '../../core/widgets/editorial_card.dart';
 import '../../core/widgets/tactile_press_button.dart';
 import '../decks/deck_editor_screen.dart';
 import '../decks/history_screen.dart';
+import '../remote_veto/remote_create_sheet.dart';
+import '../remote_veto/remote_join_screen.dart';
+import '../remote_veto/remote_link_parser.dart';
+import '../remote_veto/remote_lobby_screen.dart';
+import '../remote_veto/remote_room_repository.dart';
 import '../share/share_apk_sheet.dart';
 import '../solo_picker/solo_filter_screen.dart';
 import '../veto_session/veto_setup_sheet.dart';
@@ -20,10 +25,12 @@ class HomeScreen extends StatefulWidget {
     super.key,
     required this.controller,
     this.shareService = const ApkShareService(),
+    this.remoteRepository = const UnavailableRemoteRoomRepository(),
   });
 
   final DeckController controller;
   final ApkShareService shareService;
+  final RemoteRoomRepository remoteRepository;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -31,6 +38,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   String? _selectedDeckId;
+  bool _isCreatingRoom = false;
 
   DecisionDeck? _resolveSelectedDeck(List<DecisionDeck> decks) {
     if (decks.isEmpty) return null;
@@ -59,6 +67,118 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (_) => DeckEditorScreen(
           controller: widget.controller,
           existingDeck: deck,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _startRemoteVeto(DecisionDeck deck) async {
+    if (_isCreatingRoom) return;
+    if (!widget.remoteRepository.isAvailable) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Veto Remote butuh internet & Firebase aktif. Mode Veto 1 HP dan Pilih Sendiri tetap bisa dipakai offline!',
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (deck.options.length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Deck ini butuh minimal 2 opsi untuk memulai Veto.'),
+        ),
+      );
+      return;
+    }
+
+    final config = await RemoteCreateSheet.show(context, deck: deck);
+    if (config == null || !mounted) return;
+
+    setState(() => _isCreatingRoom = true);
+    try {
+      final eligible = deck.eligibleOptions(
+        respectCooldown: config.respectCooldown,
+      );
+      final room = await widget.remoteRepository.createRoom(
+        deck: deck,
+        options: eligible,
+        hostName: config.hostName,
+        maxVetoesPerUser: config.maxVetoesPerUser,
+      );
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => RemoteLobbyScreen(
+            initialRoom: room,
+            deck: deck,
+            deckController: widget.controller,
+            repository: widget.remoteRepository,
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal membuat Room Remote: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _isCreatingRoom = false);
+    }
+  }
+
+  Future<void> _openJoinByCodeDialog() async {
+    final textController = TextEditingController();
+    final submitted = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Gabung Room Veto'),
+          content: TextField(
+            controller: textController,
+            autofocus: true,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(
+              hintText: 'Tempel kode 6 huruf atau link WA',
+            ),
+            onSubmitted: (value) => Navigator.of(dialogContext).pop(value),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () =>
+                  Navigator.of(dialogContext).pop(textController.text),
+              child: const Text('Masuk'),
+            ),
+          ],
+        );
+      },
+    );
+    textController.dispose();
+
+    if (submitted == null || !mounted) return;
+    final code = RemoteLinkParser.extractFromUserInput(submitted);
+    if (code == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Kode atau link room tidak dikenali. Cek lagi ya.'),
+        ),
+      );
+      return;
+    }
+
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RemoteJoinScreen(
+          roomCode: code,
+          repository: widget.remoteRepository,
+          onGoHome: () =>
+              Navigator.of(context).popUntil((route) => route.isFirst),
         ),
       ),
     );
@@ -126,7 +246,7 @@ class _HomeScreenState extends State<HomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
+                  padding: const EdgeInsets.fromLTRB(20, 14, 10, 8),
                   child: Row(
                     children: [
                       Expanded(
@@ -140,7 +260,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               overflow: TextOverflow.ellipsis,
                             ),
                             Text(
-                              'ANTI-TERSERAH • OFFLINE',
+                              'ANTI-TERSERAH',
                               style: tokens.monoBadge(
                                 color: tokens.inkSecondary,
                                 fontSize: 10,
@@ -208,16 +328,31 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
+                  padding: const EdgeInsets.fromLTRB(20, 4, 16, 10),
                   child: Row(
                     children: [
-                      Text('PILIH DECK', style: tokens.monoBadge(color: tokens.coral)),
-                      const Spacer(),
                       Text(
-                        '${decks.length} DECK TERSEDIA',
-                        style: tokens.monoBadge(
-                          color: tokens.inkSecondary,
-                          fontSize: 11,
+                        'PILIH DECK (${decks.length})',
+                        style: tokens.monoBadge(color: tokens.coral),
+                      ),
+                      const Spacer(),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 44),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                        ),
+                        onPressed: _openJoinByCodeDialog,
+                        icon: Icon(
+                          Icons.link_rounded,
+                          size: 16,
+                          color: tokens.ink,
+                        ),
+                        label: Text(
+                          'GABUNG KODE',
+                          style: tokens.monoBadge(
+                            color: tokens.ink,
+                            fontSize: 11,
+                          ),
                         ),
                       ),
                     ],
@@ -238,7 +373,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                   const SizedBox(height: 8),
                                   Text(
-                                    'Buat deck pertamamu untuk mulai Veto Bareng atau Pilih Sendiri.',
+                                    'Buat deck pertamamu untuk mulai Veto Remote, Veto 1 HP, atau Pilih Sendiri.',
                                     textAlign: TextAlign.center,
                                     style: textTheme.bodySmall,
                                   ),
@@ -309,19 +444,39 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         const SizedBox(height: 12),
                         TactilePressButton(
-                          label: 'Veto Bareng (2–4 Orang)',
-                          subtitle: 'Pass-the-Phone • Coret sampai sisa 1',
-                          icon: Icons.groups_rounded,
+                          label: _isCreatingRoom
+                              ? 'Membuat Room...'
+                              : 'Veto Remote (1 Link WA)',
+                          subtitle: 'Beda lokasi • iOS & Android tanpa install',
+                          icon: Icons.share_rounded,
                           variant: TactileButtonVariant.primary,
-                          onPressed: () => _startGroupVeto(selectedDeck),
+                          onPressed: _isCreatingRoom
+                              ? null
+                              : () => _startRemoteVeto(selectedDeck),
                         ),
                         const SizedBox(height: 10),
-                        TactilePressButton(
-                          label: 'Pilih Sendiri (15 Detik)',
-                          subtitle: 'Filter Energi × Budget × Waktu → Duel A/B',
-                          icon: Icons.bolt_rounded,
-                          variant: TactileButtonVariant.secondary,
-                          onPressed: () => _startSoloPicker(selectedDeck),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TactilePressButton(
+                                label: 'Veto Bareng (2–4 Orang)',
+                                icon: Icons.groups_rounded,
+                                variant: TactileButtonVariant.secondary,
+                                minHeight: 52,
+                                onPressed: () => _startGroupVeto(selectedDeck),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: TactilePressButton(
+                                label: 'Pilih Sendiri (15 Detik)',
+                                icon: Icons.bolt_rounded,
+                                variant: TactileButtonVariant.secondary,
+                                minHeight: 52,
+                                onPressed: () => _startSoloPicker(selectedDeck),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),

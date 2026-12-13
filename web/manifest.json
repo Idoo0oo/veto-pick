@@ -1,11 +1,11 @@
 {
-    "name": "hello_app",
-    "short_name": "hello_app",
+    "name": "VetoPick — Anti-Terserah",
+    "short_name": "VetoPick",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F6F3EB",
+    "theme_color": "#F6F3EB",
+    "description": "Coret opsi yang nggak kamu mau dalam 15 detik — bareng lewat 1 link WA atau solo offline.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

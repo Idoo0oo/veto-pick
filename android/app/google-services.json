@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "573895572400",
+    "project_id": "vetopick-app",
+    "storage_bucket": "vetopick-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:573895572400:android:9a21a4b10d2ce165cd3475",
+        "android_client_info": {
+          "package_name": "com.example.hello_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBDkqtT-BtNeNjyKyRf9ikZNPZAMGeeMzg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
