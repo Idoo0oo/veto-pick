@@ -480,9 +480,13 @@ class _OptionDeckCard extends StatelessWidget {
               children: [
                 Icon(Icons.swipe_left_rounded, size: 18, color: tokens.coral),
                 const SizedBox(width: 8),
-                Text(
-                  'Geser kiri untuk coret dari daftar',
-                  style: textTheme.bodySmall,
+                Expanded(
+                  child: Text(
+                    'Geser kiri untuk coret dari daftar',
+                    style: textTheme.bodySmall,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ],
             ),

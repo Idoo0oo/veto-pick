@@ -183,25 +183,40 @@ class _OnboardingSlide extends StatelessWidget {
     final tokens = context.tokens;
     final textTheme = Theme.of(context).textTheme;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Spacer(),
-          visual,
-          const Spacer(),
-          Text(tag, style: tokens.monoBadge(color: tokens.coral)),
-          const SizedBox(height: 8),
-          Text(title, style: textTheme.headlineLarge),
-          const SizedBox(height: 10),
-          Text(
-            description,
-            style: textTheme.bodyLarge?.copyWith(color: tokens.inkSecondary),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight - 24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 8),
+                visual,
+                const SizedBox(height: 24),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tag, style: tokens.monoBadge(color: tokens.coral)),
+                    const SizedBox(height: 8),
+                    Text(title, style: textTheme.headlineLarge),
+                    const SizedBox(height: 10),
+                    Text(
+                      description,
+                      style: textTheme.bodyLarge?.copyWith(
+                        color: tokens.inkSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+              ],
+            ),
           ),
-          const SizedBox(height: 20),
-        ],
-      ),
+        );
+      },
     );
   }
 }
